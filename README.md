@@ -227,6 +227,10 @@ Claude: [calls halopsa_back]
 
 HaloPSA has a rate limit of 500 requests per 3-minute window. The underlying `@asachs01/node-halopsa` client handles this automatically with request throttling.
 
+## Questions and support
+
+For questions or problems with the MSP Claude plugins, use the [plugin issue tracker](https://github.com/WYRE-AI/msp-claude-plugins/issues).
+
 ## License
 
 Apache-2.0
