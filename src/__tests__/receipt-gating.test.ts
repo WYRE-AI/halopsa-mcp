@@ -11,6 +11,13 @@ vi.mock("../utils/client.js", async (importOriginal) => ({
 
 const secret = "test-gateway-secret";
 
+interface WorkerResponseBody {
+  result?: {
+    content: unknown;
+    _meta?: Record<string, unknown>;
+  };
+}
+
 async function callWorker(env: Env, receiptHeader?: string, signature?: string) {
   const headers = new Headers({
     Accept: "application/json, text/event-stream",
@@ -28,7 +35,7 @@ async function callWorker(env: Env, receiptHeader?: string, signature?: string) 
       params: { name: "halopsa_tickets_add_action", arguments: { ticket_id: 42, note: "Example" } },
     }),
   }), env);
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: (await response.json()) as WorkerResponseBody };
 }
 
 describe("change receipt gating", () => {
