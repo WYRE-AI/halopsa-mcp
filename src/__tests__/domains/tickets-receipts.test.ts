@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ticketsHandler } from "../../domains/tickets.js";
 import { runWithChangeReceipts } from "../../utils/receipt-context.js";
-import { RECEIPT_META_KEY } from "../../utils/receipt.js";
+import { RECEIPT_META_KEY, safeErrorDetail } from "../../utils/receipt.js";
 
 const client = vi.hoisted(() => ({
   tickets: { get: vi.fn(), update: vi.fn() },
@@ -53,14 +53,35 @@ describe("ticket change receipts", () => {
     expect(JSON.stringify(receipt)).not.toMatch(/Before value|After value/);
   });
 
-  it("reports before-state failure and completes the update", async () => {
-    client.tickets.get.mockRejectedValue(new Error("unavailable"));
+  it("logs sanitized before-state failures to stderr and completes the update", async () => {
+    const secret = "fake-ticket-token";
+    const url = "https://example.invalid/tickets/42";
+    const message = `Request failed for ${url} using ${secret}`;
+    client.tickets.get.mockRejectedValue(Object.assign(new TypeError(message), { status: 403 }));
     client.tickets.update.mockResolvedValue({ id: 42 });
-    const result = await call(update, { summary: "New value", details: undefined });
-    expect(client.tickets.update).toHaveBeenCalledOnce();
-    expect(result._meta?.[RECEIPT_META_KEY]).toMatchObject({
-      changedFields: ["summary"], reversible: false, reason: "before_state_unavailable",
-    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
+    try {
+      const result = await call(update, { summary: "New value", details: undefined });
+      expect(client.tickets.update).toHaveBeenCalledOnce();
+      expect(result._meta?.[RECEIPT_META_KEY]).toMatchObject({
+        changedFields: ["summary"], reversible: false, reason: "before_state_unavailable",
+      });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        "Could not read ticket before update for change receipt. TypeError (HTTP 403)"
+      );
+      const [line] = error.mock.calls[0];
+      expect(line).not.toContain(message);
+      expect(line).not.toContain(secret);
+      expect(line).not.toContain(url);
+      expect(log).not.toHaveBeenCalled();
+      expect(debug).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+      debug.mockRestore();
+    }
   });
 
   it("compares the update response with before state even when the sent value differs", async () => {
@@ -105,5 +126,16 @@ describe("ticket change receipts", () => {
     expect(result).toMatchObject({ isError: true });
     expect(result._meta).toBeUndefined();
     expect(client.actions.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("safeErrorDetail", () => {
+  it.each([
+    [Object.assign(new RangeError("private"), { statusCode: 429 }), "RangeError (HTTP 429)"],
+    [{ status: "403", response: { status: 503, data: "private" } }, "object (HTTP 503)"],
+    [{ status: "403", statusCode: "429", response: { status: "503" } }, "object"],
+    ["private", "string"],
+  ])("returns only the error name or type and a numeric status (%#)", (error, detail) => {
+    expect(safeErrorDetail(error)).toBe(detail);
   });
 });

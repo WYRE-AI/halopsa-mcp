@@ -2,6 +2,27 @@ import { createHash, randomUUID } from "node:crypto";
 
 export const RECEIPT_META_KEY = "ai.wyre/receipt";
 
+export function safeErrorDetail(err: unknown): string {
+  let name: string = typeof err;
+  try {
+    if (err instanceof Error) {
+      const errorName = err.name;
+      name = typeof errorName === "string" && /^[A-Za-z_$][\w$]*$/.test(errorName)
+        ? errorName
+        : "Error";
+    }
+    if (err !== null && (typeof err === "object" || typeof err === "function")) {
+      const error = err as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } };
+      const status = [error.status, error.statusCode, error.response?.status]
+        .find((value) => typeof value === "number" && Number.isFinite(value));
+      if (typeof status === "number") return `${name} (HTTP ${status})`;
+    }
+  } catch {
+    // Error properties can have throwing getters.
+  }
+  return name;
+}
+
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value === "boolean" || typeof value === "string") {
     return JSON.stringify(value);

@@ -9,7 +9,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { DomainHandler, CallToolResult } from "../utils/types.js";
 import { getClient } from "../utils/client.js";
 import { changeReceiptsEnabled } from "../utils/receipt-context.js";
-import { buildReceipt, RECEIPT_META_KEY, valuesEqual } from "../utils/receipt.js";
+import { buildReceipt, RECEIPT_META_KEY, safeErrorDetail, valuesEqual } from "../utils/receipt.js";
 import { elicitSelection } from "../utils/elicitation.js";
 import { buildTicketCard, TICKET_CARD_META } from "../card.builder.js";
 import { invalidInput } from "../utils/input-schema.js";
@@ -433,8 +433,8 @@ async function handleCall(
       if (receiptsEnabled) {
         try {
           before = await client.tickets.get(ticketId);
-        } catch {
-          console.debug("Could not read ticket before update for change receipt.");
+        } catch (err) {
+          console.error(`Could not read ticket before update for change receipt. ${safeErrorDetail(err)}`);
         }
       }
 
@@ -512,8 +512,8 @@ function withReceipt(
 ): CallToolResult {
   try {
     result._meta = { [RECEIPT_META_KEY]: createReceipt() };
-  } catch {
-    console.debug("Could not build ticket change receipt.");
+  } catch (err) {
+    console.error(`Could not build ticket change receipt. ${safeErrorDetail(err)}`);
   }
   return result;
 }
