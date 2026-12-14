@@ -34,6 +34,7 @@ import { createMcpServer, resolveGatewayCredentials } from "./mcp-server.js";
 import { runWithCredentials } from "./utils/client.js";
 import { runWithServerRef, bindServerRef } from "./utils/server-ref.js";
 import { verifyS2sHeader, S2S_HEADER } from "./s2s-verify.js";
+import { CHANGE_RECEIPTS_HEADER, runWithChangeReceipts } from "./utils/receipt-context.js";
 
 const S2S_SECRET = process.env.CONDUIT_S2S_SECRET || "";
 
@@ -76,10 +77,7 @@ async function startHttpTransport(): Promise<void> {
 
       // MCP endpoint
       if (url.pathname === "/mcp") {
-        if (
-          S2S_SECRET &&
-          !verifyS2sHeader(req.headers[S2S_HEADER] as string | undefined, S2S_SECRET)
-        ) {
+        if (S2S_SECRET && !verifyS2sHeader(req.headers[S2S_HEADER] as string | undefined, S2S_SECRET)) {
           res.writeHead(401, { "Content-Type": "application/json" });
           res.end(
             JSON.stringify({
@@ -89,6 +87,8 @@ async function startHttpTransport(): Promise<void> {
           );
           return;
         }
+        // With a configured secret, reaching here means the signature verified.
+        const s2sVerified = !!S2S_SECRET;
 
         // In gateway mode, extract credentials and bind them to the
         // request's async context — no process.env mutation.
@@ -115,6 +115,14 @@ async function startHttpTransport(): Promise<void> {
           });
         };
 
+        const receiptHeader = req.headers[CHANGE_RECEIPTS_HEADER];
+        const handleWithReceipts = () => runWithChangeReceipts(
+          process.env.CHANGE_RECEIPTS,
+          s2sVerified,
+          typeof receiptHeader === "string" ? receiptHeader : undefined,
+          handleMcp
+        );
+
         if (isGatewayMode) {
           const { creds, error } = resolveGatewayCredentials(
             (name) => req.headers[name] as string | undefined
@@ -132,9 +140,9 @@ async function startHttpTransport(): Promise<void> {
             );
             return;
           }
-          runWithCredentials(creds, handleMcp);
+          runWithCredentials(creds, handleWithReceipts);
         } else {
-          handleMcp();
+          handleWithReceipts();
         }
         return;
       }

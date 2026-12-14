@@ -36,6 +36,8 @@ import {
 } from "./mcp-server.js";
 import { runWithCredentials } from "./utils/client.js";
 import { runWithServerRef } from "./utils/server-ref.js";
+import { verifyS2sHeader, S2S_HEADER } from "./s2s-verify.js";
+import { CHANGE_RECEIPTS_HEADER, runWithChangeReceipts } from "./utils/receipt-context.js";
 
 export interface Env {
   HALOPSA_CLIENT_ID?: string;
@@ -44,13 +46,15 @@ export interface Env {
   HALOPSA_BASE_URL?: string;
   AUTH_MODE?: string;
   LOG_LEVEL?: string;
+  CONDUIT_S2S_SECRET?: string;
+  CHANGE_RECEIPTS?: string;
 }
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Accept, Authorization, Mcp-Session-Id, MCP-Protocol-Version, X-Halo-Client-ID, X-Halo-Client-Secret, X-Halo-Tenant, X-Halo-Base-URL",
+    "Content-Type, Accept, Authorization, Mcp-Session-Id, MCP-Protocol-Version, X-Halo-Client-ID, X-Halo-Client-Secret, X-Halo-Tenant, X-Halo-Base-URL, X-Conduit-Change-Receipts",
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
 };
 
@@ -115,6 +119,10 @@ export default {
     }
 
     if (url.pathname === "/mcp") {
+      const secret = env.CONDUIT_S2S_SECRET;
+      const s2sVerified = !!secret &&
+        verifyS2sHeader(request.headers.get(S2S_HEADER) ?? undefined, secret);
+
       const isGatewayMode = (env.AUTH_MODE ?? "env") === "gateway";
 
       let creds: HaloPsaCredentials | undefined;
@@ -146,11 +154,14 @@ export default {
         creds = resolved.creds;
       }
 
-      // Bind credentials (if any) to the async context for this request.
-      if (creds) {
-        return runWithCredentials(creds, () => handleMcp(request));
-      }
-      return handleMcp(request);
+      return runWithChangeReceipts(
+        env.CHANGE_RECEIPTS,
+        s2sVerified,
+        request.headers.get(CHANGE_RECEIPTS_HEADER) ?? undefined,
+        () => creds
+          ? runWithCredentials(creds, () => handleMcp(request))
+          : handleMcp(request)
+      );
     }
 
     return json({ error: "Not found", endpoints: ["/mcp", "/health"] }, 404);

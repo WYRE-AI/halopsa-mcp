@@ -83,6 +83,11 @@ Set the following environment variables:
 | `HALOPSA_CLIENT_SECRET` | Yes | OAuth 2.0 Client Secret |
 | `HALOPSA_TENANT` | One of | Tenant name (e.g., `yourcompany`) |
 | `HALOPSA_BASE_URL` | these | Explicit base URL (e.g., `https://yourcompany.halopsa.com`) |
+| `CHANGE_RECEIPTS` | No | Change receipt mode (`off`, `header`, or `on`). Defaults to `off`. |
+
+## Change receipts (pilot)
+
+Ticket updates and actions can return an opt-in change receipt in MCP metadata. The receipt records field names, entity IDs, and any warning codes. Ticket update undo is planned for phase 2. See the schema and opt-in settings in [Change receipts](docs/CHANGE_RECEIPTS.md).
 
 ## Usage
 
