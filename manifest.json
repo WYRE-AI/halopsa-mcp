@@ -16,7 +16,7 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/dist/index.js"],
-      "env": { "HALOPSA_CLIENT_ID": "${user_config.halopsa_client_id}", "HALOPSA_CLIENT_SECRET": "${user_config.halopsa_client_secret}", "HALOPSA_TENANT": "${user_config.halopsa_tenant}", "HALOPSA_BASE_URL": "${user_config.halopsa_base_url}", "MCP_TRANSPORT": "stdio" }
+      "env": { "HALOPSA_CLIENT_ID": "${user_config.halopsa_client_id}", "HALOPSA_CLIENT_SECRET": "${user_config.halopsa_client_secret}", "HALOPSA_TENANT": "${user_config.halopsa_tenant}", "HALOPSA_BASE_URL": "${user_config.halopsa_base_url}", "MCP_TRANSPORT": "stdio", "CHANGE_RECEIPTS": "${user_config.change_receipts}" }
     }
   },
   "tools_generated": true,
@@ -24,7 +24,8 @@
     "halopsa_client_id": { "type": "string", "title": "HaloPSA Client ID", "description": "Your HaloPSA OAuth client ID", "sensitive": true, "required": true },
     "halopsa_client_secret": { "type": "string", "title": "HaloPSA Client Secret", "description": "Your HaloPSA OAuth client secret", "sensitive": true, "required": true },
     "halopsa_tenant": { "type": "string", "title": "HaloPSA Tenant", "description": "Your HaloPSA tenant name (optional)", "sensitive": false, "required": false },
-    "halopsa_base_url": { "type": "string", "title": "HaloPSA Base URL", "description": "Custom HaloPSA base URL (optional)", "sensitive": false, "required": false }
+    "halopsa_base_url": { "type": "string", "title": "HaloPSA Base URL", "description": "Custom HaloPSA base URL (optional)", "sensitive": false, "required": false },
+    "change_receipts": { "type": "string", "title": "Change Receipts", "description": "Change receipt mode (off, header, or on)", "default": "off", "required": false }
   },
   "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=18.0.0" }, "claude_desktop": ">=0.10.0" }
 }

@@ -1,4 +1,4 @@
-import type { StandaloneActionListParams } from "@wyre-ai/node-halopsa";
+import type { StandaloneActionListParams, Ticket } from "@wyre-ai/node-halopsa";
 /**
  * Tickets domain handler
  *
@@ -8,6 +8,8 @@ import type { StandaloneActionListParams } from "@wyre-ai/node-halopsa";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { DomainHandler, CallToolResult } from "../utils/types.js";
 import { getClient } from "../utils/client.js";
+import { changeReceiptsEnabled } from "../utils/receipt-context.js";
+import { buildReceipt, RECEIPT_META_KEY, valuesEqual } from "../utils/receipt.js";
 import { elicitSelection } from "../utils/elicitation.js";
 import { buildTicketCard, TICKET_CARD_META } from "../card.builder.js";
 import { invalidInput } from "../utils/input-schema.js";
@@ -415,7 +417,7 @@ async function handleCall(
       const categories = ticketCategories(args);
       if (!categories.success) return invalidInput(categories.error);
       const ticketId = args.ticket_id as number;
-      const ticket = await client.tickets.update(ticketId, {
+      const data = {
         summary: args.summary as string | undefined,
         details: args.details as string | undefined,
         status_id: args.status_id as number | undefined,
@@ -425,11 +427,45 @@ async function handleCall(
         category_2: categories.data.category_2,
         category_3: categories.data.category_3,
         category_4: categories.data.category_4,
-      });
+      };
+      const receiptsEnabled = changeReceiptsEnabled();
+      let before: Ticket | null = null;
+      if (receiptsEnabled) {
+        try {
+          before = await client.tickets.get(ticketId);
+        } catch {
+          console.debug("Could not read ticket before update for change receipt.");
+        }
+      }
 
-      return {
+      const ticket = await client.tickets.update(ticketId, data);
+      const result: CallToolResult = {
         content: [{ type: "text", text: JSON.stringify(ticket, null, 2) }],
       };
+      if (!receiptsEnabled) return result;
+
+      const beforeTicket = before;
+      return withReceipt(result, () => {
+        const fields = Object.keys(data) as (keyof typeof data)[];
+        const changedFields = fields.filter((field) => data[field] !== undefined &&
+          (beforeTicket == null || !valuesEqual(field, beforeTicket[field], ticket[field])));
+        const warnings = [];
+        if (changedFields.includes("status_id")) warnings.push("status_change_may_notify");
+        if (changedFields.includes("agent_id")) warnings.push("assignment_change_may_notify");
+
+        return buildReceipt({
+          vendor: "halopsa",
+          tool: toolName,
+          operation: "update",
+          entity: { type: "Ticket", id: ticketId },
+          changedFields,
+          reversible: false,
+          reason: beforeTicket == null ? "before_state_unavailable"
+            : changedFields.length ? "revert_tool_pending" : "no_change",
+          warnings,
+          undo: null,
+        });
+      });
     }
 
     case "halopsa_tickets_add_action": {
@@ -438,17 +474,28 @@ async function handleCall(
       const outcome =
         (args.outcome as string | undefined) ??
         (hiddenFromUser ? "Private Note" : undefined);
-      const action = await client.actions.create({
-        ticket_id: ticketId,
+      const data = {
         note: args.note as string,
         outcome,
         timetaken: actionTime.hours,
         hiddenfromuser: hiddenFromUser,
-      });
-
-      return {
+      };
+      const action = await client.actions.create({ ticket_id: ticketId, ...data });
+      const result: CallToolResult = {
         content: [{ type: "text", text: JSON.stringify(action, null, 2) }],
       };
+      if (!changeReceiptsEnabled()) return result;
+
+      return withReceipt(result, () => buildReceipt({
+        vendor: "halopsa",
+        tool: toolName,
+        operation: "action",
+        entity: { type: "Action", id: action?.id ?? null, parentType: "Ticket", parentId: ticketId },
+        changedFields: Object.keys(data).filter((field) => data[field as keyof typeof data] !== undefined),
+        reversible: false,
+        reason: (data.timetaken ?? 0) > 0 ? "time_logged" : "notification_may_have_sent",
+        undo: null,
+      }));
     }
 
     default:
@@ -457,6 +504,18 @@ async function handleCall(
         isError: true,
       };
   }
+}
+
+function withReceipt(
+  result: CallToolResult,
+  createReceipt: () => ReturnType<typeof buildReceipt>
+): CallToolResult {
+  try {
+    result._meta = { [RECEIPT_META_KEY]: createReceipt() };
+  } catch {
+    console.debug("Could not build ticket change receipt.");
+  }
+  return result;
 }
 
 /**
