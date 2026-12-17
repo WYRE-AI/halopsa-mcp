@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- Point the issue chooser's support link to the MSP Claude plugins issue tracker.
 - **Category, status, item, and contract lists accept a bare JSON array.**
   If Halo answers a lookup with an array instead of a wrapped object, the
   rows are now returned instead of being dropped and reported as empty.
