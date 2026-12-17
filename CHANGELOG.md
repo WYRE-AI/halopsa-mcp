@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Security
+
+- Bump `@hono/node-server` from 1.19.x to 2.1.13 (npm override `^2.1.6`; transitive via `@modelcontextprotocol/sdk`) to clear GHSA-rmxm-3fg6-px4f (`serveStatic` double-decodes the request path) and the 2.1.6 fixes for GHSA-jpvv-r467-5p4w and GHSA-qv5m-9pm6-hqp3. Major bump: 2.x needs Node 20 or later, and the MCP HTTP transport API is unchanged.
+
 ### Added
 
 - **Status, items catalog, and contract lookups (WYREAI-763).** New read-only
