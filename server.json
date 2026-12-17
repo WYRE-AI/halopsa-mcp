@@ -57,6 +57,13 @@
           "format": "string"
         },
         {
+          "name": "CHANGE_RECEIPTS",
+          "description": "Change receipt mode: off, header, or on.",
+          "isRequired": false,
+          "default": "off",
+          "format": "string"
+        },
+        {
           "name": "LOG_LEVEL",
           "description": "Log verbosity: debug, info, warn, error",
           "isRequired": false,

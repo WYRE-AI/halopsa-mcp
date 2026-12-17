@@ -10,6 +10,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 export type CallToolResult = {
   content: Array<{ type: "text"; text: string }>;
   isError?: boolean;
+  _meta?: Record<string, unknown>;
 };
 
 /**
@@ -34,7 +35,10 @@ export type DomainName =
   | "assets"
   | "agents"
   | "invoices"
-  | "categories";
+  | "categories"
+  | "statuses"
+  | "items"
+  | "contracts";
 
 /**
  * Check if a string is a valid domain name
@@ -47,5 +51,8 @@ export function isDomainName(value: string): value is DomainName {
     "agents",
     "invoices",
     "categories",
+    "statuses",
+    "items",
+    "contracts",
   ].includes(value);
 }
