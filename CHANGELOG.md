@@ -232,7 +232,7 @@
 - **Publishing:** the `@wyre-technology/halopsa-mcp` package is now published to
   the GitHub Packages npm registry on release (`npmPublish: true`, with a
   `publishConfig.registry` pointing at `https://npm.pkg.github.com`).
-
+- Release images are now signed with cosign keyless signing (Sigstore, GitHub OIDC), by digest. The release workflow pin moves to `WYRE-AI/reusable-workflows@4c8ca03`, and the caller grants `actions: read` where it was missing. See "Verifying the image" in the README.
 ## [1.2.2](https://github.com/wyre-technology/halopsa-mcp/compare/v1.2.1...v1.2.2) (2026-04-06)
 
 
