@@ -27,6 +27,9 @@
 
 ### Fixed
 
+- Compatibility improvement: the connector requests All Standard
+  (`all:standard`) by default and falls back to All (`all`) if HaloPSA rejects
+  that scope as invalid, so Halo API apps set to All keep working.
 - **Category, status, item, and contract lists accept a bare JSON array.**
   If Halo answers a lookup with an array instead of a wrapped object, the
   rows are now returned instead of being dropped and reported as empty.
