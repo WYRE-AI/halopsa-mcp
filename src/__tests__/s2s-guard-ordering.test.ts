@@ -142,7 +142,7 @@ describe('S2S guard ordering vs. lazy HaloPSA OAuth token acquisition (Node HTTP
     tokenCalls = 0;
     clientsCalls = 0;
     const res = await callClientsList({
-      'x-gateway-s2s': mintS2sHeader('wrong-secret', Math.floor(Date.now() / 1000)),
+      'x-gateway-s2s': mintS2sHeader('x'.repeat(32), Math.floor(Date.now() / 1000)),
       ...VALID_HALO_HEADERS,
     });
     expect(res.status).toBe(401);

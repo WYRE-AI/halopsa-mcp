@@ -89,14 +89,17 @@ function json(body: unknown, status = 200): Response {
 function withCors(res: Response, request: Request, env: Env): Response {
   const headers = new Headers(res.headers);
   headers.delete("Access-Control-Allow-Origin");
+  const allowedOrigins = env.CORS_ALLOWED_ORIGINS;
+  if (allowedOrigins && !headers.get("Vary")?.split(",").some((v) => v.trim().toLowerCase() === "origin")) {
+    headers.append("Vary", "Origin");
+  }
   const origin = request.headers.get("Origin");
   if (
     origin &&
     origin !== "*" &&
-    env.CORS_ALLOWED_ORIGINS?.split(",").some((entry) => entry.trim() === origin)
+    allowedOrigins?.split(",").some((entry) => entry.trim() === origin)
   ) {
     headers.set("Access-Control-Allow-Origin", origin);
-    headers.append("Vary", "Origin");
   }
   for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
   return new Response(res.body, {
@@ -168,10 +171,13 @@ async function route(request: Request, env: Env): Promise<Response> {
       }, 401);
     }
 
-    const isGatewayMode = (env.AUTH_MODE ?? "env") === "gateway";
+    const authMode = env.AUTH_MODE || "env";
+    if (authMode !== "env" && authMode !== "gateway") {
+      return json({ error: 'Invalid AUTH_MODE: expected "env" or "gateway".' }, 400);
+    }
 
     let creds: HaloPsaCredentials | undefined;
-    if (isGatewayMode) {
+    if (authMode === "gateway") {
       const resolved = resolveGatewayCredentials(
         (name) => request.headers.get(name) ?? undefined
       );

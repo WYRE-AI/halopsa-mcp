@@ -28,7 +28,8 @@ A Model Context Protocol (MCP) server for interacting with HaloPSA, featuring a 
 ### Behind Conduit (supported)
 
 Conduit runs `halopsa-mcp` as a container sidecar and calls it through the Conduit gateway.
-Each sidecar has its own `CONDUIT_S2S_SECRET`. The gateway signs every `/mcp` request
+Behind Conduit, `CONDUIT_S2S_SECRET` is the per-vendor key Conduit issues, not a shared master secret.
+The gateway signs every `/mcp` request
 with `X-Gateway-S2S`. This is the supported production path.
 
 ### Self-hosted Node container (supported, with S2S)
@@ -46,8 +47,8 @@ and forces the Node listener to loopback.
 Set `CONDUIT_S2S_SECRET` as a Worker secret. Every `/mcp` request requires a valid
 `X-Gateway-S2S` header signed with that secret in either credential mode.
 A missing, placeholder, or short secret (under 32 characters) returns 503.
-A missing, invalid, or expired signature returns 401. The `/health` and
-`/healthz` probes stay open, and OPTIONS preflight returns 204.
+A missing, invalid, or expired signature returns 401. Both `/health` and
+`/healthz` serve the same health check (no credentials required). OPTIONS preflight returns 204.
 
 - `AUTH_MODE` defaults to `env`. For HaloPSA tool calls, set `HALOPSA_CLIENT_ID`,
   `HALOPSA_CLIENT_SECRET`, and either `HALOPSA_TENANT` or `HALOPSA_BASE_URL`.
@@ -123,7 +124,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
 | `CHANGE_RECEIPTS` | No | Change receipt mode (`off`, `header`, or `on`). Defaults to `off`. |
 
-`/health` is a shallow liveness probe and does not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
+`/health` is a health check (no credentials required) and does not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
 
 ### HTTP authentication
 
@@ -181,10 +182,10 @@ docker run \
   halopsa-mcp
 ```
 
-Compose refuses to start when `CONDUIT_S2S_SECRET` is unset, sets `AUTH_MODE=gateway`, does not inject `HALOPSA_*` credentials, and publishes `127.0.0.1:8080:8080`:
+Compose reads `CONDUIT_S2S_SECRET` from the project `.env` file. It refuses to start when `CONDUIT_S2S_SECRET` is unset, sets `AUTH_MODE=gateway`, does not inject `HALOPSA_*` credentials, and publishes `127.0.0.1:8080:8080`:
 
 ```bash
-CONDUIT_S2S_SECRET="$CONDUIT_S2S_SECRET" docker compose up
+docker compose up
 ```
 
 Single-tenant HTTP (`AUTH_MODE=env`) still requires the S2S secret, then uses `HALOPSA_CLIENT_ID`, `HALOPSA_CLIENT_SECRET`, and `HALOPSA_TENANT`:

@@ -59,7 +59,7 @@ describe("change receipt gating", () => {
       callWorker(mode, "1", sign()),
       callWorker(signedEnv, "1", sign()),
       callWorker(signedEnv, "01", sign()),
-      callWorker(signedEnv, "1", sign("wrong-key")),
+      callWorker(signedEnv, "1", sign("x".repeat(32))),
       callWorker(signedEnv, "1"),
     ]);
     expect(unset.status).toBe(503);

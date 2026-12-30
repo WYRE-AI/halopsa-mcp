@@ -161,13 +161,17 @@ function resolveBindHost(insecureDev: boolean, env: NodeJS.ProcessEnv = process.
  * Each request gets a fresh Server + Transport (stateless).
  */
 export async function startHttpTransport(): Promise<HttpServer> {
+  const authMode = process.env.AUTH_MODE || "env";
+  if (authMode !== "env" && authMode !== "gateway") {
+    refuseStart('Refusing to start HTTP transport: Invalid AUTH_MODE: expected "env" or "gateway".');
+  }
   const { secret: s2sSecret, insecureDev } = resolveS2sSecret();
   const port = parseInt(process.env.MCP_HTTP_PORT || "8080", 10);
   const host = resolveBindHost(insecureDev);
   if (insecureDev) {
     console.error(INSECURE_DEV_WARNING);
   }
-  const isGatewayMode = process.env.AUTH_MODE === "gateway";
+  const isGatewayMode = authMode === "gateway";
 
   const httpServer = createServer(
     (req: IncomingMessage, res: ServerResponse) => {
