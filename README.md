@@ -75,9 +75,14 @@ reads the token from `NODE_AUTH_TOKEN`, so no further config is needed.
 
 ## Configuration
 
-The connector requests only the OAuth scope `all:standard`. Enable this scope
-in your Halo API app. Team-scoped reads are limited to what `all:standard`
-returns.
+We recommend granting your Halo API app the All Standard (`all:standard`)
+permission. By default, the connector asks for All Standard. If HaloPSA rejects
+it as an invalid scope, the connector falls back to All (`all`) for apps set to
+All, so those apps still work.
+
+The connector requests only these scopes. Adding `all:teams` to the Halo API
+app does not add it to the token request. With All Standard, team-scoped reads
+are limited to what `all:standard` allows.
 
 Set the following environment variables:
 

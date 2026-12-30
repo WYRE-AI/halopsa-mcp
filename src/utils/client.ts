@@ -255,10 +255,10 @@ export async function getClient(): Promise<HaloPsaClient> {
 
   const { HaloPsaClient } = await import("@wyre-ai/node-halopsa");
   const tenantId = resolveOAuthTenantId(creds);
+  // Explicit scope disables the SDK fallback from all:standard to all.
   client = new HaloPsaClient({
     clientId: creds.clientId,
     clientSecret: creds.clientSecret,
-    scope: "all:standard",
     tenant: creds.tenant,
     baseUrl: creds.baseUrl,
     ...(tenantId ? { tenantId } : {}),

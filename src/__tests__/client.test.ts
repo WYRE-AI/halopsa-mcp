@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   getCredentials,
   getClient,
+  runWithCredentials,
   clearClient,
   cleanCredential,
   resolveOAuthTenantId,
@@ -243,16 +244,28 @@ describe("HaloPSA Client Utilities", () => {
       expect(client.clients).toBeDefined();
     });
 
-    it("requests exactly the all:standard OAuth scope", async () => {
+    it("omits scope for environment credentials", async () => {
       process.env.HALOPSA_CLIENT_ID = "test-id";
       process.env.HALOPSA_CLIENT_SECRET = "test-secret";
       process.env.HALOPSA_TENANT = "test-tenant";
 
       await getClient();
 
-      expect(HaloPsaClientMock).toHaveBeenCalledWith(
-        expect.objectContaining({ scope: "all:standard" })
-      );
+      expect(HaloPsaClientMock.mock.calls[0][0]).not.toHaveProperty("scope");
+    });
+
+    it("omits scope for gateway credentials", async () => {
+      const credentials = {
+        clientId: "gateway-id",
+        clientSecret: "gateway-secret",
+        tenant: "gateway-tenant",
+      };
+
+      await runWithCredentials(credentials, getClient);
+
+      const config = HaloPsaClientMock.mock.calls[0][0];
+      expect(config).toMatchObject(credentials);
+      expect(config).not.toHaveProperty("scope");
     });
 
     // Regression: issue #73. With a valid tenant and a blank optional Base URL
