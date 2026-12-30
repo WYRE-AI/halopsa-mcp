@@ -27,9 +27,9 @@
 
 ### Fixed
 
-- The connector now explicitly requests the OAuth scope `all:standard`. The
-  Halo API app needs only `all:standard`. Add `all:teams` only for access to
-  teams beyond the logged-in agent's own.
+- The connector now requests only the OAuth scope `all:standard`, which must
+  be enabled in the Halo API app. Team-scoped reads are limited to what
+  `all:standard` returns.
 - **Category, status, item, and contract lists accept a bare JSON array.**
   If Halo answers a lookup with an array instead of a wrapped object, the
   rows are now returned instead of being dropped and reported as empty.

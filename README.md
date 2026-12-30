@@ -75,9 +75,9 @@ reads the token from `NODE_AUTH_TOKEN`, so no further config is needed.
 
 ## Configuration
 
-The connector requests the OAuth scope `all:standard`. Your Halo API app needs
-only `all:standard`. Add `all:teams` only if you need access to teams beyond
-the logged-in agent's own.
+The connector requests only the OAuth scope `all:standard`. Enable this scope
+in your Halo API app. Team-scoped reads are limited to what `all:standard`
+returns.
 
 Set the following environment variables:
 
