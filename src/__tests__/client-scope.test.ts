@@ -25,13 +25,11 @@ describe("SDK OAuth scope defaults", () => {
     );
     await expect(client.clients.list()).rejects.toThrow(/Failed to acquire token/);
 
-    // SDK 1.1.3 introduced getGrantedScope alongside the new default and retry.
-    if ("getGrantedScope" in client) {
-      expect(scopes).toEqual(
-        error === "invalid_scope" ? ["all:standard", "all"] : ["all:standard"]
-      );
-    } else {
-      expect(scopes).toEqual(["all"]);
-    }
+    // node-halopsa >=1.1.3: all:standard is always requested first; `all` is
+    // tried once, only after an invalid_scope rejection.
+    expect(scopes[0]).toBe("all:standard");
+    expect(scopes).toEqual(
+      error === "invalid_scope" ? ["all:standard", "all"] : ["all:standard"]
+    );
   });
 });
