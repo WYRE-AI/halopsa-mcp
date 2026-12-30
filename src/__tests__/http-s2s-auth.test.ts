@@ -166,7 +166,7 @@ afterEach(async () => {
 });
 
 describe("HTTP startup", () => {
-  it.each(["gatewy", ""])("refuses to start with AUTH_MODE=%j", async (mode) => {
+  it.each(["gatewy", "basic"])("refuses to start with AUTH_MODE=%j", async (mode) => {
     process.env.CONDUIT_S2S_SECRET = S2S_SECRET;
     process.env.AUTH_MODE = mode;
     const logs = captureStderr();
@@ -175,13 +175,13 @@ describe("HTTP startup", () => {
     expect(logs.text()).toContain('Invalid AUTH_MODE: expected "env" or "gateway".');
   });
 
-  it.each([undefined, "env", "gateway"])("starts with AUTH_MODE=%j", async (mode) => {
+  it.each([undefined, "", "env", "gateway"])("starts with AUTH_MODE=%j", async (mode) => {
     process.env.CONDUIT_S2S_SECRET = S2S_SECRET;
     if (mode !== undefined) process.env.AUTH_MODE = mode;
     const { port } = await listen();
     const res = await sendHttp({ port, method: "GET", path: "/health" });
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.body).authMode).toBe(mode ?? "env");
+    expect(JSON.parse(res.body).authMode).toBe(mode || "env");
   });
 
   it("refuses to start when CONDUIT_S2S_SECRET is empty", async () => {
