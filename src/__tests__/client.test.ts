@@ -243,6 +243,18 @@ describe("HaloPSA Client Utilities", () => {
       expect(client.clients).toBeDefined();
     });
 
+    it("requests exactly the all:standard OAuth scope", async () => {
+      process.env.HALOPSA_CLIENT_ID = "test-id";
+      process.env.HALOPSA_CLIENT_SECRET = "test-secret";
+      process.env.HALOPSA_TENANT = "test-tenant";
+
+      await getClient();
+
+      expect(HaloPsaClientMock).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: "all:standard" })
+      );
+    });
+
     // Regression: issue #73. With a valid tenant and a blank optional Base URL
     // field (injected as the literal "${user_config.halopsa_base_url}"), getClient
     // must resolve via the tenant path rather than reject. Before the fix the

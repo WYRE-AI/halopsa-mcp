@@ -258,6 +258,7 @@ export async function getClient(): Promise<HaloPsaClient> {
   client = new HaloPsaClient({
     clientId: creds.clientId,
     clientSecret: creds.clientSecret,
+    scope: "all:standard",
     tenant: creds.tenant,
     baseUrl: creds.baseUrl,
     ...(tenantId ? { tenantId } : {}),
