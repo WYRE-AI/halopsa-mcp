@@ -15,26 +15,55 @@ A Model Context Protocol (MCP) server for interacting with HaloPSA, featuring a 
 >    ([classic token](https://github.com/settings/tokens/new?scopes=read:packages&description=halopsa-mcp%20deploy)).
 >    Any GitHub account works — you do **not** need to be a member of the
 >    `wyre-technology` org to read its public packages.
-> 2. Add it as a build variable when prompted by the deploy flow:
->    - **Cloudflare Workers** → set a build variable named **`NODE_AUTH_TOKEN`** to your PAT
->      (Workers → Settings → Build → Variables and Secrets).
->    - **DigitalOcean App Platform** → set an encrypted env var named **`GITHUB_TOKEN`**
->      with scope **Build Time** to your PAT (the `.do/app.yaml` already declares it).
->      Also set **`CONDUIT_S2S_SECRET`** (scope **Run Time**, type secret). The spec
->      declares the key with no value in git. Use `openssl rand -hex 32`. HTTP will
->      not start without a real secret. Do not set `MCP_ALLOW_INSECURE_DEV`.
+> 2. On DigitalOcean App Platform, set the encrypted build variable `GITHUB_TOKEN`
+>    to your PAT (scope **Build Time**). The app spec in `.do/app.yaml` declares it.
+> 3. Set `CONDUIT_S2S_SECRET` as a **Run Time** secret. Generate a value with
+>    `openssl rand -hex 32` and configure the gateway to sign requests with it.
+>    Leave `MCP_ALLOW_INSECURE_DEV` unset.
 
 [![Deploy to DO](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/WYRE-AI/halopsa-mcp/tree/main)
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/WYRE-AI/halopsa-mcp)
+## Deployment models
 
-> [!NOTE]
-> The DigitalOcean target builds the full Docker image and runs the complete MCP
-> server over HTTP — this is the recommended path for operators. The Cloudflare
-> Workers target is currently a thin entrypoint (the `/mcp` route returns 501 until
-> the Workers transport adapter lands) and is best suited to gateway-style
-> deployments; for a full self-hosted server prefer DigitalOcean or the prebuilt
-> container image (`ghcr.io/wyre-ai/halopsa-mcp`).
+### Behind Conduit (supported)
+
+Conduit runs `halopsa-mcp` as a container sidecar and calls it through the Conduit gateway.
+Each sidecar has its own `CONDUIT_S2S_SECRET`. The gateway signs every `/mcp` request
+with `X-Gateway-S2S`. This is the supported production path.
+
+### Self-hosted Node container (supported, with S2S)
+
+Set `MCP_TRANSPORT=http`, choose `AUTH_MODE=gateway` (the image default) or
+`AUTH_MODE=env`, and provision `CONDUIT_S2S_SECRET` with a real secret generated
+by a command such as `openssl rand -hex 32`. The HTTP server refuses to start
+if the secret is missing, a known placeholder, or shorter than 32 characters.
+For local development only, `MCP_ALLOW_INSECURE_DEV=1` permits an empty secret
+and forces the Node listener to loopback.
+
+### Self-hosted Cloudflare Worker (not supported for production)
+
+`wrangler.json` points to `src/worker.ts`, which serves MCP over Streamable HTTP.
+Set `CONDUIT_S2S_SECRET` as a Worker secret. Every `/mcp` request requires a valid
+`X-Gateway-S2S` header signed with that secret in either credential mode.
+A missing, placeholder, or short secret (under 32 characters) returns 503.
+A missing, invalid, or expired signature returns 401. The `/health` and
+`/healthz` probes stay open, and OPTIONS preflight returns 204.
+
+- `AUTH_MODE` defaults to `env`. For HaloPSA tool calls, set `HALOPSA_CLIENT_ID`,
+  `HALOPSA_CLIENT_SECRET`, and either `HALOPSA_TENANT` or `HALOPSA_BASE_URL`.
+  In `gateway` mode, supply the HaloPSA headers listed under [Configuration](#configuration).
+- `CORS_ALLOWED_ORIGINS` accepts comma-separated exact origins. By default the
+  Worker sends no `Access-Control-Allow-Origin` header.
+- `CHANGE_RECEIPTS` controls [change receipts](#change-receipts-pilot).
+- `MCP_ALLOW_INSECURE_DEV=1` permits unsigned requests only for local development
+  with an empty or unset secret. Never enable it on a deployed Worker.
+
+The Deploy to Cloudflare button was removed because the deploy flow does not
+prompt for `CONDUIT_S2S_SECRET`.
+
+### Durable Objects
+
+This repo does not ship a Durable Object entry.
 
 ## Architecture
 
@@ -82,22 +111,17 @@ Copy [`.env.example`](.env.example) and set the variables below.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `HALOPSA_CLIENT_ID` | Yes | OAuth 2.0 Client ID |
-| `HALOPSA_CLIENT_SECRET` | Yes | OAuth 2.0 Client Secret |
-| `HALOPSA_TENANT` | One of | Tenant name (e.g., `yourcompany`) |
-| `HALOPSA_BASE_URL` | these | Explicit base URL (e.g., `https://yourcompany.halopsa.com`) |
-| `CHANGE_RECEIPTS` | No | Change receipt mode (`off`, `header`, or `on`). Defaults to `off`. |
-
 | `HALOPSA_CLIENT_ID` | For stdio and `AUTH_MODE=env` | OAuth 2.0 Client ID |
 | `HALOPSA_CLIENT_SECRET` | For stdio and `AUTH_MODE=env` | OAuth 2.0 Client Secret |
 | `HALOPSA_TENANT` | One of tenant or base URL | Tenant name (e.g., `yourcompany`) |
 | `HALOPSA_BASE_URL` | One of tenant or base URL | Explicit base URL (e.g., `https://yourcompany.halopsa.com`) |
 | `MCP_TRANSPORT` | No | `stdio` (default) or `http` |
 | `AUTH_MODE` | No | `gateway` (Docker image and Compose default) or `env`. Gateway mode requires `X-Halo-Client-ID`, `X-Halo-Client-Secret`, and `X-Halo-Tenant` or `X-Halo-Base-URL` on each `/mcp` request and never falls back to `HALOPSA_*`. `env` uses those variables only after S2S auth succeeds. |
-| `CONDUIT_S2S_SECRET` | Yes for HTTP | Service-to-service secret. The HTTP server logs an error and exits non-zero when this is empty, shorter than 32 characters, or a known placeholder (`changeme`, `your-s2s-secret`, `placeholder`, `secret`, `replace-me`, `replace-with-a-real-secret`, and the other example values). Compose will not start without it. Never commit a real value. |
-| `MCP_ALLOW_INSECURE_DEV` | No | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning and does not enforce `X-Gateway-S2S`. The listener is forced to `127.0.0.1`. A non-loopback `MCP_HTTP_HOST` (including `0.0.0.0`) is overridden and that override is logged. A placeholder secret is still rejected. |
+| `CONDUIT_S2S_SECRET` | Yes for HTTP | Service-to-service secret. The Node HTTP server logs an error and exits non-zero when this is empty, shorter than 32 characters, or a known placeholder (`changeme`, `your-s2s-secret`, `placeholder`, `secret`, `replace-me`, `replace-with-a-real-secret`, and the other example values). Compose will not start without it. Never commit a real value. |
+| `MCP_ALLOW_INSECURE_DEV` | No | Set to exactly `1` only for local development to start Node HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning and does not enforce `X-Gateway-S2S`. The listener is forced to `127.0.0.1`. A non-loopback `MCP_HTTP_HOST` (including `0.0.0.0`) is overridden and that override is logged. A placeholder secret is still rejected. |
 | `MCP_HTTP_HOST` | No | Bind address when a real `CONDUIT_S2S_SECRET` is set. Unset keeps `0.0.0.0`. The container image and Compose set `0.0.0.0` inside the container. |
 | `MCP_HTTP_PORT` | No | HTTP port. Defaults to `8080`. |
+| `CHANGE_RECEIPTS` | No | Change receipt mode (`off`, `header`, or `on`). Defaults to `off`. |
 
 `/health` is a shallow liveness probe and does not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
 

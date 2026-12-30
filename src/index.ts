@@ -34,7 +34,7 @@
  * A configured secret still honors MCP_HTTP_HOST (unset keeps the historical
  * 0.0.0.0 bind).
  * Gateway mode rejects /mcp requests that omit credential headers and does not
- * fall back to HALOPSA_* in the environment. /health stays unauthenticated.
+ * fall back to HALOPSA_* in the environment. /health is a shallow liveness probe and does not read credentials.
  * stdio does not use S2S auth.
  */
 
