@@ -9,7 +9,14 @@ vi.mock("../utils/client.js", async (importOriginal) => ({
   getClient: async () => ({ actions: { create: async () => ({ id: 9 }) } }),
 }));
 
-const secret = "test-gateway-secret";
+const secret = "0123456789abcdef0123456789abcdef";
+const configured = { CONDUIT_S2S_SECRET: secret };
+
+function sign(key = secret) {
+  const timestamp = `t=${Math.floor(Date.now() / 1000)}`;
+  const hmac = createHmac("sha256", key).update(timestamp).digest("hex");
+  return `${timestamp},v1=${hmac}`;
+}
 
 interface WorkerResponseBody {
   result?: {
@@ -45,37 +52,34 @@ describe("change receipt gating", () => {
   });
 
   it("requires verified S2S and an exact opt-in header in header mode", async () => {
-    const timestamp = `t=${Math.floor(Date.now() / 1000)}`;
-    const signature = `${timestamp},v1=${createHmac("sha256", secret).update(timestamp).digest("hex")}`;
     const mode = { CHANGE_RECEIPTS: "header" };
-    const signedEnv = { ...mode, CONDUIT_S2S_SECRET: secret };
+    const signedEnv = { ...mode, ...configured };
 
-    const [unverified, signed, wrongOptIn, invalid, unsigned] = await Promise.all([
-      callWorker(mode, "1", signature),
-      callWorker(signedEnv, "1", signature),
-      callWorker(signedEnv, "01", signature),
-      callWorker(signedEnv, "1", "invalid"),
+    const [unset, signed, wrongOptIn, invalid, unsigned] = await Promise.all([
+      callWorker(mode, "1", sign()),
+      callWorker(signedEnv, "1", sign()),
+      callWorker(signedEnv, "01", sign()),
+      callWorker(signedEnv, "1", sign("x".repeat(32))),
       callWorker(signedEnv, "1"),
     ]);
-    expect(unverified.body.result?.content).toBeDefined();
-    expect(unverified.body.result?._meta).toBeUndefined();
+    expect(unset.status).toBe(503);
+    expect(unset.body.result?._meta).toBeUndefined();
     expect(signed.body.result?._meta?.[RECEIPT_META_KEY]).toMatchObject({
       operation: "action", entity: { id: 9 },
     });
     expect(wrongOptIn.body.result?.content).toBeDefined();
     expect(wrongOptIn.body.result?._meta).toBeUndefined();
     for (const response of [invalid, unsigned]) {
-      expect(response.status).toBe(200);
-      expect(response.body.result?.content).toBeDefined();
+      expect(response.status).toBe(401);
       expect(response.body.result?._meta).toBeUndefined();
     }
   });
 
   it("emits in on mode and defaults to off", async () => {
-    const enabled = await callWorker({ CHANGE_RECEIPTS: "on" });
+    const enabled = await callWorker({ ...configured, CHANGE_RECEIPTS: "on" }, undefined, sign());
     expect(enabled.body.result?._meta?.[RECEIPT_META_KEY]).toBeDefined();
     for (const mode of [undefined, "off"]) {
-      const disabled = await callWorker({ CHANGE_RECEIPTS: mode }, "1");
+      const disabled = await callWorker({ ...configured, CHANGE_RECEIPTS: mode }, "1", sign());
       expect(disabled.body.result?.content).toBeDefined();
       expect(disabled.body.result?._meta).toBeUndefined();
     }

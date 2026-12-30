@@ -25,6 +25,16 @@
   wasn't exposed on this tool, forcing a multi-page sweep for what a single
   search call can answer.
 
+### Security
+
+- **HTTP MCP fails closed without a real S2S secret.** The HTTP
+  transport exits on startup when `CONDUIT_S2S_SECRET` is empty or a known
+  placeholder. `MCP_ALLOW_INSECURE_DEV=1` is the only empty-secret bypass, and
+  it binds `127.0.0.1` only. Gateway mode requires Halo credential headers on
+  each `/mcp` request and does not fall back to `HALOPSA_*`. `.do/app.yaml`
+  and `.do/deploy.template.yaml` declare `CONDUIT_S2S_SECRET` as a run-time
+  secret with no value committed. `/health` is a shallow liveness probe and does not read credentials.
+
 ### Fixed
 
 - **Category, status, item, and contract lists accept a bare JSON array.**
@@ -228,6 +238,8 @@
   `dist/worker.js` build artifact.
 
 ### Changed
+
+- Require a valid X-Gateway-S2S header on the Cloudflare Workers /mcp route by default; refuse requests when CONDUIT_S2S_SECRET is unset unless MCP_ALLOW_INSECURE_DEV=1. Restrict CORS: no Access-Control-Allow-Origin by default, optional CORS_ALLOWED_ORIGINS allowlist. README: corrected Workers notes, removed the Workers deploy button, added Deployment models.
 
 - **Publishing:** the `@wyre-technology/halopsa-mcp` package is now published to
   the GitHub Packages npm registry on release (`npmPublish: true`, with a
