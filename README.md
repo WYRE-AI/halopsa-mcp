@@ -37,7 +37,7 @@ A Model Context Protocol (MCP) server for interacting with HaloPSA, featuring a 
 > deployments; for a full self-hosted server prefer DigitalOcean or the prebuilt
 > container image (`ghcr.io/wyre-ai/halopsa-mcp`).
 
-**Existing DigitalOcean apps:** Apps created from the old spec built from source using a `GITHUB_TOKEN` build variable. That build variable is no longer used, and rebuilds of those apps will now fail. Update your app spec by removing the service's `github` and `dockerfile_path` settings and adding the following image source, or redeploy using the **Deploy to DO** button above. You can then remove the old `GITHUB_TOKEN` build variable.
+**Existing DigitalOcean apps:** Apps created from the old spec built from source using a `GITHUB_TOKEN` build variable. That build variable is no longer used, and rebuilds of those apps will now fail. Edit your existing app's spec: in the DigitalOcean console, open **App Settings > App Spec**, or save the current spec with `doctl apps spec get <app-id> > app.yaml`. Remove the service's `github`, `dockerfile_path`, and `source_dir` (if present), remove the old `GITHUB_TOKEN` build variable, and add the following image source. Keep your other environment variables, secrets, and settings. Save the console changes, or apply the edited file with `doctl apps update <app-id> --spec app.yaml`. Don't apply this repository's `.do/app.yaml` directly: it is a deployment template wrapped in `spec:` and does not contain your app's environment variable values.
 
 ```yaml
 image:
@@ -46,6 +46,8 @@ image:
   repository: halopsa-mcp
   tag: latest
 ```
+
+Alternatively, the **Deploy to DO** button above creates a **new** app; it does not update your existing app. Set the new app's environment variables and secrets from the old app (the old `GITHUB_TOKEN` is no longer needed), then move any custom domains or client connections to the new app. Once you have verified that the new app works, delete the old app.
 
 **Pinning the DigitalOcean image:** The deploy spec (`.do/app.yaml` and `.do/deploy.template.yaml`) uses `latest` by default. For production, we recommend pinning to a specific release. Set `tag:` to a release tag, for example:
 
@@ -173,7 +175,7 @@ Add to your Claude Desktop `claude_desktop_config.json`:
 `$HOME/.npmrc` must contain your GitHub Packages registry configuration for `@wyre-ai` on `npm.pkg.github.com` and a token with the `read:packages` scope.
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --secret id=npmrc,src=$HOME/.npmrc -t halopsa-mcp .
+DOCKER_BUILDKIT=1 docker build --secret id=npmrc,src="$HOME/.npmrc" -t halopsa-mcp .
 docker run -e HALOPSA_CLIENT_ID=xxx -e HALOPSA_CLIENT_SECRET=xxx -e HALOPSA_TENANT=yourcompany halopsa-mcp
 ```
 
