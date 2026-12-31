@@ -4,8 +4,15 @@ A Model Context Protocol (MCP) server for interacting with HaloPSA, featuring a 
 
 ## One-Click Deployment
 
+> [!NOTE]
+> **DigitalOcean App Platform** deploys the prebuilt release image
+> `ghcr.io/wyre-ai/halopsa-mcp:latest`. The image is public, so no GitHub token or
+> registry credentials are needed. App Platform does not automatically redeploy
+> from GitHub Container Registry when a new image is pushed; manually redeploy the
+> app to pick up a newer release.
+
 > [!IMPORTANT]
-> **Before you click:** this server depends on `@wyre-technology/node-halopsa`,
+> **Before deploying to Cloudflare Workers:** this server depends on `@wyre-technology/node-halopsa`,
 > which is hosted on the **GitHub Packages** npm registry. GitHub Packages has no
 > anonymous access — even though the package is public, every `npm install` needs a
 > token. The cloud builder runs `npm install` for you, so you must give it one, or
@@ -15,24 +22,28 @@ A Model Context Protocol (MCP) server for interacting with HaloPSA, featuring a 
 >    ([classic token](https://github.com/settings/tokens/new?scopes=read:packages&description=halopsa-mcp%20deploy)).
 >    Any GitHub account works — you do **not** need to be a member of the
 >    `wyre-technology` org to read its public packages.
-> 2. Add it as a build variable when prompted by the deploy flow:
->    - **Cloudflare Workers** → set a build variable named **`NODE_AUTH_TOKEN`** to your PAT
->      (Workers → Settings → Build → Variables and Secrets).
->    - **DigitalOcean App Platform** → the Docker build requires a BuildKit secret named **`npmrc`**
->      containing the GitHub Packages registry configuration and a token with the `read:packages` scope.
->      The `GITHUB_TOKEN` build variable in `.do/app.yaml` no longer authenticates this build.
+> 2. Set a build variable named **`NODE_AUTH_TOKEN`** to your PAT
+>    (Workers → Settings → Build → Variables and Secrets).
 
 [![Deploy to DO](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/WYRE-AI/halopsa-mcp/tree/main)
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/WYRE-AI/halopsa-mcp)
 
 > [!NOTE]
-> The DigitalOcean target builds the full Docker image and runs the complete MCP
-> server over HTTP — this is the recommended path for operators. The Cloudflare
+> The DigitalOcean target deploys the prebuilt image `ghcr.io/wyre-ai/halopsa-mcp:latest`
+> and runs the complete MCP server over HTTP — this is the recommended path for operators. The Cloudflare
 > Workers target is currently a thin entrypoint (the `/mcp` route returns 501 until
 > the Workers transport adapter lands) and is best suited to gateway-style
 > deployments; for a full self-hosted server prefer DigitalOcean or the prebuilt
 > container image (`ghcr.io/wyre-ai/halopsa-mcp`).
+
+Docker images built directly from source require a BuildKit secret named `npmrc`
+containing your GitHub Packages registry configuration and a token with the
+`read:packages` scope:
+
+```bash
+docker build --secret id=npmrc,src=/path/to/npmrc -t halopsa-mcp .
+```
 
 ## Architecture
 

@@ -2,12 +2,11 @@ spec:
   name: halopsa-mcp
   services:
   - name: halopsa-mcp
-    github:
-      repo: WYRE-AI/halopsa-mcp
-      branch: main
-      deploy_on_push: true
-    source_dir: /
-    dockerfile_path: Dockerfile
+    image:
+      registry_type: GHCR
+      registry: wyre-ai
+      repository: halopsa-mcp
+      tag: latest
     http_port: 8080
     instance_count: 1
     instance_size_slug: basic-xxs

@@ -2,11 +2,11 @@ spec:
   name: halopsa-mcp
   services:
     - name: halopsa-mcp
-      github:
-        repo: WYRE-AI/halopsa-mcp
-        branch: main
-        deploy_on_push: true
-      dockerfile_path: Dockerfile
+      image:
+        registry_type: GHCR
+        registry: wyre-ai
+        repository: halopsa-mcp
+        tag: latest
       http_port: 8080
       instance_count: 1
       instance_size_slug: basic-xxs
@@ -18,13 +18,6 @@ spec:
         success_threshold: 1
         failure_threshold: 3
       envs:
-        # GitHub PAT (read:packages) used at build time to install the private
-        # @wyre-technology/* dependency from GitHub Packages. Passed to the
-        # Dockerfile's `ARG GITHUB_TOKEN`. Set this as an encrypted SECRET in the
-        # App Platform UI before the first deploy, or the build fails with npm 401.
-        - key: GITHUB_TOKEN
-          scope: BUILD_TIME
-          type: SECRET
         - key: HALOPSA_CLIENT_ID
           scope: RUN_TIME
           type: SECRET
