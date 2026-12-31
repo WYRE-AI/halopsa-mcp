@@ -37,6 +37,30 @@ A Model Context Protocol (MCP) server for interacting with HaloPSA, featuring a 
 > deployments; for a full self-hosted server prefer DigitalOcean or the prebuilt
 > container image (`ghcr.io/wyre-ai/halopsa-mcp`).
 
+**Existing DigitalOcean apps:** Apps created from the old spec built from source using a `GITHUB_TOKEN` build variable. That build variable is no longer used, and rebuilds of those apps will now fail. Update your app spec by removing the service's `github` and `dockerfile_path` settings and adding the following image source, or redeploy using the **Deploy to DO** button above. You can then remove the old `GITHUB_TOKEN` build variable.
+
+```yaml
+image:
+  registry_type: GHCR
+  registry: wyre-ai
+  repository: halopsa-mcp
+  tag: latest
+```
+
+**Pinning the DigitalOcean image:** The deploy spec (`.do/app.yaml` and `.do/deploy.template.yaml`) uses `latest` by default. For production, we recommend pinning to a specific release. Set `tag:` to a release tag, for example:
+
+```yaml
+tag: v1.10.6
+```
+
+To pin an exact image instead (this digest is v1.10.6), remove `tag:` and set `digest:` under `image:`:
+
+```yaml
+digest: sha256:9183166421ada52a6116ffafc802cb56f91e144c4dc65e71ecd66701f457b6f0
+```
+
+Use either `tag:` or `digest:`, not both. When you are ready to update a pinned app, change the pinned value and redeploy. See the [DigitalOcean app spec reference](https://docs.digitalocean.com/products/app-platform/reference/app-spec/) for details.
+
 Docker images built directly from source require a BuildKit secret named `npmrc`
 containing your GitHub Packages registry configuration and a token with the
 `read:packages` scope:
@@ -146,8 +170,10 @@ Add to your Claude Desktop `claude_desktop_config.json`:
 
 ### Docker
 
+`$HOME/.npmrc` must contain your GitHub Packages registry configuration for `@wyre-ai` on `npm.pkg.github.com` and a token with the `read:packages` scope.
+
 ```bash
-docker build -t halopsa-mcp .
+DOCKER_BUILDKIT=1 docker build --secret id=npmrc,src=$HOME/.npmrc -t halopsa-mcp .
 docker run -e HALOPSA_CLIENT_ID=xxx -e HALOPSA_CLIENT_SECRET=xxx -e HALOPSA_TENANT=yourcompany halopsa-mcp
 ```
 
