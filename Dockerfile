@@ -1,10 +1,7 @@
 FROM node:26.15.1-alpine AS builder
 WORKDIR /app
-COPY package*.json .npmrc ./
-ARG GITHUB_TOKEN
-RUN echo "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}" >> .npmrc && \
-    npm ci && \
-    rm -f .npmrc
+COPY package*.json ./
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
